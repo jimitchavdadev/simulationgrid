@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: simulationgrid-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: simulationgrid-api
+  template:
+    metadata:
+      labels:
+        app: simulationgrid-api
+    spec:
+      containers:
+        - name: api
+          image: simulationgrid/api:latest
+          ports:
+            - containerPort: 14905
+          resources:
+            limits:
+              cpu: "2"
+              memory: "1Gi"

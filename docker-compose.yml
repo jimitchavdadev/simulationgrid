@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: simulationgrid-postgres
+    environment:
+      POSTGRES_USER: simulationgrid
+      POSTGRES_PASSWORD: simulationgrid_dev_password
+      POSTGRES_DB: simulationgrid
+    ports:
+      - "16305:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U simulationgrid -d simulationgrid"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    container_name: simulationgrid-redis
+    ports:
+      - "16405:6379"

@@ -1,0 +1,7 @@
+services:
+  postgres:
+    network_mode: host
+    command: ["-p", "16305"]
+  redis:
+    network_mode: host
+    command: ["redis-server", "--port", "16405"]
