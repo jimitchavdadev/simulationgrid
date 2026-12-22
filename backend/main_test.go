@@ -40,6 +40,14 @@ func TestSimulationGridAPIScheduleAndMetrics(t *testing.T) {
 
 	handler := newMux(db)
 
+	// Invalid solver rejected with 422
+	badReq := httptest.NewRequest(http.MethodPost, "/api/experiments", bytes.NewReader([]byte(`{"name":"Bad","solver":"FakeSolver","cpu_limit":8,"mem_mb":4096,"iterations":1000}`)))
+	badRec := httptest.NewRecorder()
+	handler.ServeHTTP(badRec, badReq)
+	if badRec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422 for unsupported solver, got %d", badRec.Code)
+	}
+
 	expPayload := []byte(`{"name":"Plasma MHD Sweep","solver":"MHD-FV","cpu_limit":8,"mem_mb":4096,"iterations":2000}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/experiments", bytes.NewReader(expPayload))
 	rec := httptest.NewRecorder()
@@ -57,6 +65,15 @@ func TestSimulationGridAPIScheduleAndMetrics(t *testing.T) {
 	handler.ServeHTTP(rec2, req2)
 	if rec2.Code != http.StatusCreated {
 		t.Fatalf("schedule job expected 201, got %d: %s", rec2.Code, rec2.Body.String())
+	}
+
+	// Nonexistent experiment returns 404
+	missPayload, _ := json.Marshal(map[string]int{"experiment_id": 999999, "seed": 1})
+	reqMiss := httptest.NewRequest(http.MethodPost, "/api/jobs/schedule", bytes.NewReader(missPayload))
+	recMiss := httptest.NewRecorder()
+	handler.ServeHTTP(recMiss, reqMiss)
+	if reqMiss != nil && recMiss.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for missing experiment, got %d", recMiss.Code)
 	}
 
 	req3 := httptest.NewRequest(http.MethodGet, "/metrics", nil)
