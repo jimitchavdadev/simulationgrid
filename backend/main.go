@@ -8,16 +8,42 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	_ "github.com/lib/pq"
 )
 
-func corsMiddleware(next http.Handler) http.Handler {
+func parseAllowedOrigins(raw string) map[string]bool {
+	origins := map[string]bool{}
+	if strings.TrimSpace(raw) == "" {
+		raw = "http://localhost:13905,http://127.0.0.1:13905"
+	}
+	for _, item := range strings.Split(raw, ",") {
+		trimmed := strings.TrimSpace(item)
+		if trimmed != "" && trimmed != "*" {
+			origins[trimmed] = true
+		}
+	}
+	return origins
+}
+
+func corsMiddleware(allowed map[string]bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		origin := r.Header.Get("Origin")
+		if origin != "" {
+			if !allowed[origin] {
+				if r.Method == http.MethodOptions {
+					http.Error(w, "origin not allowed", http.StatusForbidden)
+					return
+				}
+			} else {
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+				w.Header().Set("Vary", "Origin")
+				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+				w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+			}
+		}
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -64,7 +90,7 @@ func newMux(db *sql.DB) http.Handler {
 	mux.HandleFunc("/api/jobs/schedule", s.handleScheduleJob)
 	mux.HandleFunc("/api/workers/register", s.handleRegisterWorker)
 	mux.HandleFunc("/metrics", s.handleMetrics)
-	return corsMiddleware(mux)
+	return corsMiddleware(parseAllowedOrigins(os.Getenv("ALLOWED_ORIGINS")), mux)
 }
 
 func main() {
